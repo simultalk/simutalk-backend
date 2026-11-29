@@ -14,13 +14,18 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.ToIntFunction;
 import java.util.regex.Pattern;
 
 /**
  * Pure rules of the communication analysis of an interview (Spanish and English). Deterministic and explainable:
  * every flag points to the literal sentence that triggered it, and the patterns avoid common false positives
- * (for instance, "este" counts as a filler only when followed by a pause: "este, …" but not "este proyecto").
+ * (for instance, "este" counts as a filler in "este, …" or "este pero…" but not in "este proyecto").
  * Matching runs on the lower-cased text without accents.
+ *
+ * <p>Dictated answers arrive without commas and the browser's speech recognition drops sounds such as "eh" or
+ * "mmm", so most rules also recognise a filler by the word that follows it or by its position at the start or
+ * end of a sentence, not only by a written pause.
  */
 public final class CommunicationAnalyzer {
 
@@ -31,23 +36,84 @@ public final class CommunicationAnalyzer {
     private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{N}]+(?:['’-][\\p{L}\\p{N}]+)*");
     private static final Pattern SENTENCE_END = Pattern.compile("(?<=[.!?…])\\s+|\\n+");
 
-    /** Label shown to the user -> pattern. The order is the order of the report on ties. */
-    private static final Map<String, Pattern> FILLERS = new LinkedHashMap<>();
+    /** Start of the answer or of a sentence (after . ! ? ¿ ¡ ; : … or a line break), without consuming it. */
+    private static final String START = "(?:^\\s*|(?<=[.!?¿¡;:…\\n])\\s*)";
+    /** Right after the word: a written pause (comma or ellipsis). */
+    private static final String PAUSE = "\\s*(?:,|\\.{2,}|…)";
+    /** Right after the word: the end of a sentence or of the answer. */
+    private static final String END = "(?=\\s*(?:[,.!?…]|$))";
+    /** Words that, right after "este", show it is a filler and not a demonstrative ("este proyecto"). */
+    private static final String AFTER_ESTE = "(?:pero|y|o|que|en|bueno|pues|entonces|o\\s?sea|como|cuando|porque|yo"
+            + "|nosotros|digamos|eh+|em+|m{2,}|ya|igual|nada|tambien|ahi|bien|este)";
+    /** Words that, right after "bueno", "pues" or "entonces", show they are fillers. */
+    private static final String AFTER_FILLER = "(?:este|bueno|pues|entonces|nada|digamos|o\\s?sea|eh+|em+|m{2,}|ya)";
+
+    /** Label shown to the user -> how many times it appears in the folded text. Report order on ties. */
+    private static final Map<String, ToIntFunction<String>> FILLERS = new LinkedHashMap<>();
 
     static {
-        FILLERS.put("eh", Pattern.compile("\\beh+\\b"));
-        FILLERS.put("mmm", Pattern.compile("\\b(?:em+|m{2,}|hmm+)\\b"));
-        FILLERS.put("este…", Pattern.compile("\\beste\\s*(?:,|\\.{2,}|…)"));
-        FILLERS.put("o sea", Pattern.compile("\\bo\\s?sea\\b"));
-        FILLERS.put("digamos", Pattern.compile("\\bdigamos\\b"));
-        FILLERS.put("bueno,", Pattern.compile("\\bbueno\\s*,"));
-        FILLERS.put("tipo,", Pattern.compile("\\btipo\\s*,"));
-        FILLERS.put("como que", Pattern.compile("\\bcomo que\\b"));
-        FILLERS.put("um", Pattern.compile("\\bu+m+\\b"));
-        FILLERS.put("uh", Pattern.compile("\\bu+h+\\b"));
-        FILLERS.put("like,", Pattern.compile("\\blike\\s*,"));
-        FILLERS.put("you know", Pattern.compile("\\byou know\\b"));
-        FILLERS.put("i mean", Pattern.compile("\\bi mean\\b"));
+        // Sounds (they only appear when the answer is typed: speech recognition drops them)
+        FILLERS.put("eh", count("\\beh+m*\\b"));
+        FILLERS.put("mmm", count("\\b(?:em+|m{2,}|hmm+)\\b"));
+        // Words with a context rule
+        FILLERS.put("este", count("\\beste(?:" + PAUSE + "|\\s+(?!en particular\\b)(?=" + AFTER_ESTE + "\\b))"));
+        FILLERS.put("bueno", count("(?:" + START + "bueno\\b|\\bbueno" + PAUSE + "|\\bbueno\\s+(?=" + AFTER_FILLER
+                + "\\b))"));
+        FILLERS.put("pues", count("(?:" + START + "pues\\b|\\bpues" + PAUSE + "|\\bpues" + END + "|\\bpues\\s+(?="
+                + AFTER_FILLER + "\\b))"));
+        FILLERS.put("pe", count("\\bpe" + END));
+        FILLERS.put("entonces", CommunicationAnalyzer::entonces);
+        FILLERS.put("tipo", count("\\btipo(?:" + PAUSE + "|\\s+(?=(?:que|como)\\b))"));
+        FILLERS.put("nada", count(START + "nada(?:" + PAUSE + "|\\s+(?!que ver\\b)(?=(?:que|eso|bueno|este|o\\s?sea"
+                + "|pues)\\b))"));
+        FILLERS.put("igual", count(START + "igual(?:" + PAUSE + "|\\s+(?=(?:yo|creo|pienso|siento|nosotros|me|no|lo"
+                + "|hay|era|fue|se)\\b))"));
+        // Expressions that are almost always fillers
+        FILLERS.put("o sea", count("\\bo\\s?sea\\b"));
+        FILLERS.put("digamos", count("\\bdigamos\\b"));
+        FILLERS.put("como que", count("\\bcomo que\\b"));
+        FILLERS.put("a ver", count("(?<!\\b(?:vamos|voy|va|ir|fui|fue|fuimos|vas|van|vine|vino|vinieron) )\\ba ver\\b"
+                + "(?!\\s+si\\b)"));
+        FILLERS.put("la verdad que", count("\\bla verdad que\\b"));
+        FILLERS.put("básicamente", count("\\bbasicamente\\b"));
+        FILLERS.put("literalmente", count("\\bliteralmente\\b"));
+        FILLERS.put("¿me entiendes?", count("\\b(?:me entiendes|entiendes|me explico|me captas|cachas)" + END));
+        FILLERS.put("¿sabes?", count("\\bsabes" + END));
+        FILLERS.put("y todo eso", count("\\by todo eso\\b"));
+        FILLERS.put("y eso", count("\\by eso(?=\\s*(?:[.!?…]|$))"));
+        FILLERS.put("cosas así", count("\\bcosas asi\\b"));
+        FILLERS.put("y así", count("\\by asi(?=\\s*(?:[.!?…]|$))"));
+        // Hesitation: the same word twice in a row ("que que", "yo yo"), except emphatic ones
+        FILLERS.put("palabra repetida", count("\\b(?!(?:este|bueno|pues|entonces|no|si|muy)\\b)([a-z0-9]+)"
+                + "(?:\\s+\\1\\b)+"));
+        // English
+        FILLERS.put("um", count("\\bu+m+\\b"));
+        FILLERS.put("uh", count("\\bu+h+\\b"));
+        FILLERS.put("like,", count("\\blike\\s*,"));
+        FILLERS.put("you know", count("\\byou know\\b"));
+        FILLERS.put("i mean", count("\\bi mean\\b"));
+        FILLERS.put("basically", count("\\bbasically\\b"));
+        FILLERS.put("literally", count("\\bliterally\\b"));
+    }
+
+    private static final Pattern ENTONCES = Pattern.compile("\\bentonces\\b");
+    /** "entonces…" (a hesitation) or "entonces este…"; "Entonces, organicé…" is a normal connector. */
+    private static final Pattern ENTONCES_FILLER = Pattern.compile("\\bentonces(?:\\s*(?:\\.{2,}|…)|\\s+(?="
+            + AFTER_FILLER + "\\b))");
+
+    private static ToIntFunction<String> count(String regex) {
+        var pattern = Pattern.compile(regex);
+        return text -> (int) pattern.matcher(text).results().count();
+    }
+
+    /**
+     * "entonces" is a normal connector, so it counts only when it is followed by another filler ("entonces este…")
+     * or when it is overused: every use beyond the second one in the same answer.
+     */
+    private static int entonces(String text) {
+        var followed = (int) ENTONCES_FILLER.matcher(text).results().count();
+        var overuse = Math.max(0, (int) ENTONCES.matcher(text).results().count() - 2);
+        return Math.max(followed, overuse);
     }
 
     /** "una vez" introduces an example ("Una vez tuve que…") except in "de una vez" / "más de una vez". */
@@ -83,7 +149,7 @@ public final class CommunicationAnalyzer {
                 dictatedSeconds += seconds;
                 var folded = fold(text);
                 for (var filler : FILLERS.entrySet()) {
-                    var count = (int) filler.getValue().matcher(folded).results().count();
+                    var count = filler.getValue().applyAsInt(folded);
                     if (count > 0) {
                         fillers += count;
                         fillerTotals.merge(filler.getKey(), count, Integer::sum);

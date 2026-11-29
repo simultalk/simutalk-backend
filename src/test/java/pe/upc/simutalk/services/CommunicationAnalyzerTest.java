@@ -25,7 +25,7 @@ class CommunicationAnalyzerTest {
 
         assertThat(analysis.fillerWordCount()).isEqualTo(6);
         assertThat(analysis.fillerWords()).extracting("word")
-                .containsExactlyInAnyOrder("eh", "bueno,", "este…", "o sea", "mmm", "digamos");
+                .containsExactlyInAnyOrder("eh", "bueno", "este", "o sea", "mmm", "digamos");
         assertThat(analysis.answers().get(0).fillerWordCount()).isEqualTo(6);
     }
 
@@ -103,6 +103,68 @@ class CommunicationAnalyzerTest {
         assertThat(analysis.fillerWordCount()).isEqualTo(2);
         assertThat(analysis.answersWithConcreteExample()).isEqualTo(1);
         assertThat(analysis.answersWithResult()).isEqualTo(1);
+    }
+
+    @Test
+    void countsFillersInADictatedAnswerWithoutCommas() {
+        // What Chrome's dictation wrote for "mmm, este, em, pero en esto claro": no commas and no "mmm"
+        var analysis = CommunicationAnalyzer.analyze(1L, List.of(answer(10L, "este pero en esto claro", 10)));
+
+        assertThat(analysis.fillerWords()).extracting("word").containsExactly("este");
+    }
+
+    @Test
+    void doesNotCountTheSameWordsWhenTheyAreUsedNormally() {
+        var analysis = CommunicationAnalyzer.analyze(1L, List.of(
+                answer(10L, "Este proyecto fue difícil y este año organicé un evento como este en particular. "
+                        + "Lo hice bien y obtuve un buen resultado. Entonces, presenté el informe.", 60),
+                answer(11L, "No tiene nada que ver con el puesto. Vamos a ver el resultado.", 20)));
+
+        assertThat(analysis.fillerWordCount()).isZero();
+    }
+
+    @Test
+    void recognisesFillersByTheWordThatFollowsThemOrByTheirPosition() {
+        var analysis = CommunicationAnalyzer.analyze(1L, List.of(answer(10L,
+                "Bueno pues este pero organicé la feria. Nada que al final básicamente salió bien y todo eso. "
+                        + "Tipo que nadie lo esperaba me entiendes", 60)));
+
+        assertThat(analysis.fillerWordCount()).isEqualTo(8);
+        assertThat(analysis.fillerWords()).extracting("word").containsExactlyInAnyOrder("bueno", "pues", "este",
+                "nada", "básicamente", "y todo eso", "tipo", "¿me entiendes?");
+    }
+
+    @Test
+    void entoncesCountsOnlyWhenItIsOverused() {
+        var analysis = CommunicationAnalyzer.analyze(1L, List.of(answer(10L,
+                "Entonces hice esto entonces aquello entonces lo otro entonces terminé", 30)));
+
+        assertThat(analysis.fillerWords()).singleElement()
+                .satisfies(filler -> {
+                    assertThat(filler.word()).isEqualTo("entonces");
+                    assertThat(filler.count()).isEqualTo(2);
+                });
+    }
+
+    @Test
+    void countsHesitationRepeatsButNotEmphasis() {
+        var analysis = CommunicationAnalyzer.analyze(1L, List.of(answer(10L,
+                "yo yo creo que que el equipo no no se rindió y fue muy muy bueno", 20)));
+
+        assertThat(analysis.fillerWords()).singleElement()
+                .satisfies(filler -> {
+                    assertThat(filler.word()).isEqualTo("palabra repetida");
+                    assertThat(filler.count()).isEqualTo(2);
+                });
+    }
+
+    @Test
+    void aVerCountsAsAFillerButNotWhenItMeansToSee() {
+        var analysis = CommunicationAnalyzer.analyze(1L, List.of(answer(10L,
+                "Vamos a ver el resultado. A ver lo que hice fue revisar. Veremos a ver si funciona.", 30)));
+
+        assertThat(analysis.fillerWords()).extracting("word").containsExactly("a ver");
+        assertThat(analysis.fillerWordCount()).isEqualTo(1);
     }
 
     @Test
