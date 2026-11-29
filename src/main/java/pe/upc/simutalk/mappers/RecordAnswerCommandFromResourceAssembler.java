@@ -7,6 +7,6 @@ public class RecordAnswerCommandFromResourceAssembler {
 
     public static RecordAnswerCommand toCommandFromResource(Long interviewSessionId, RecordAnswerResource resource) {
         return new RecordAnswerCommand(interviewSessionId, resource.questionId(), resource.transcript(),
-                resource.audioUrl(), resource.durationSeconds(), resource.followUp(), resource.parentAnswerId());
+                resource.audioUrl(), resource.durationSeconds(), resource.followUp(), resource.parentAnswerId(), resource.written());
     }
 }

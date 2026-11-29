@@ -71,7 +71,7 @@ public class InterviewSessionCommandServiceImpl implements InterviewSessionComma
         var question = questionRepository.findById(command.questionId())
                 .orElseThrow(() -> new ResourceNotFoundException("Question", command.questionId()));
         var answer = session.recordAnswer(new Answer(command.questionId(), command.transcript(), command.audioUrl(),
-                command.durationSeconds(), Instant.now(), command.followUp(), command.parentAnswerId()), question);
+                command.durationSeconds(), Instant.now(), command.followUp(), command.parentAnswerId(), command.written()), question);
         interviewSessionRepository.flush();
         return answer;
     }

@@ -134,19 +134,26 @@ public final class CommunicationAnalyzer {
         var fillerTotals = new LinkedHashMap<String, Integer>();
         var totalWords = 0;
         var totalSeconds = 0;
+        var dictatedWords = 0;
+        var dictatedSeconds = 0;
         var withExample = 0;
         var withResult = 0;
         for (var answer : answers == null ? List.<Answer>of() : answers) {
             var text = answer.getTranscript() == null ? "" : answer.getTranscript();
-            var folded = fold(text);
             var words = countWords(text);
             var seconds = Math.max(0, answer.getDurationSeconds());
             var fillers = 0;
-            for (var filler : FILLERS.entrySet()) {
-                var count = filler.getValue().applyAsInt(folded);
-                if (count > 0) {
-                    fillers += count;
-                    fillerTotals.merge(filler.getKey(), count, Integer::sum);
+            var written = answer.isWritten();
+            if (!written) {
+                dictatedWords += words;
+                dictatedSeconds += seconds;
+                var folded = fold(text);
+                for (var filler : FILLERS.entrySet()) {
+                    var count = filler.getValue().applyAsInt(folded);
+                    if (count > 0) {
+                        fillers += count;
+                        fillerTotals.merge(filler.getKey(), count, Integer::sum);
+                    }
                 }
             }
             var example = firstSentenceMatching(text, CONCRETE_EXAMPLE);
@@ -156,17 +163,17 @@ public final class CommunicationAnalyzer {
             totalWords += words;
             totalSeconds += seconds;
             perAnswer.add(new AnswerCommunication(answer.getId(), answer.getQuestionId(), answer.isFollowUp(), words,
-                    seconds, wordsPerMinute(words, seconds), length(words), fillers, example, result));
+                    seconds, written ? null : wordsPerMinute(words, seconds), length(words), fillers, example, result, written));
         }
         var fillerCount = fillerTotals.values().stream().mapToInt(Integer::intValue).sum();
         var fillerWords = fillerTotals.entrySet().stream()
                 .map(entry -> new FillerWordCount(entry.getKey(), entry.getValue()))
                 .sorted(Comparator.comparingInt(FillerWordCount::count).reversed())
                 .toList();
-        var per100 = totalWords == 0 ? BigDecimal.ZERO.setScale(1)
-                : BigDecimal.valueOf(fillerCount * 100.0 / totalWords).setScale(1, RoundingMode.HALF_UP);
+        var per100 = dictatedWords == 0 ? BigDecimal.ZERO.setScale(1)
+                : BigDecimal.valueOf(fillerCount * 100.0 / dictatedWords).setScale(1, RoundingMode.HALF_UP);
         return new CommunicationAnalysis(interviewSessionId, perAnswer.size(), totalWords, totalSeconds,
-                wordsPerMinute(totalWords, totalSeconds), fillerCount, per100, fillerWords, withExample, withResult,
+                wordsPerMinute(dictatedWords, dictatedSeconds), fillerCount, per100, fillerWords, withExample, withResult,
                 List.copyOf(perAnswer));
     }
 
