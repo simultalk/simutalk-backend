@@ -11,5 +11,6 @@ public record AnswerResource(
         int durationSeconds,
         Instant answeredAt,
         boolean followUp,
-        String followUpQuestion) {
+        String followUpQuestion,
+        boolean written) {
 }

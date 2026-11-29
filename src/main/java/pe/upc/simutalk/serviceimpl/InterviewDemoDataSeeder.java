@@ -324,10 +324,10 @@ public class InterviewDemoDataSeeder {
             var question = script.get(index);
             var demo = answers.get(index);
             var recorded = interviewSessionCommandService.handle(new RecordAnswerCommand(sessionId, question.getId(),
-                    demo.transcript(), null, demo.durationSeconds(), false, null));
+                    demo.transcript(), null, demo.durationSeconds(), false, null, false));
             if (withFollowUp && question.isAllowsFollowUp()) {
                 interviewSessionCommandService.handle(new RecordAnswerCommand(sessionId, question.getId(),
-                        FOLLOW_UP.transcript(), null, FOLLOW_UP.durationSeconds(), true, recorded.getId()));
+                        FOLLOW_UP.transcript(), null, FOLLOW_UP.durationSeconds(), true, recorded.getId(), false));
             }
         }
     }

@@ -43,6 +43,37 @@ class CommunicationAnalyzerTest {
     }
 
     @Test
+    void writtenAnswersKeepContentEvidenceWithoutAffectingFillerCountsOrSpeechPace() {
+        var dictated = answer(10L, "Eh, limpié los datos.", 30);
+        var written = new Answer(6L, "Eh, por ejemplo, automaticé el informe.", null, 90,
+                Instant.now(), false, null, true);
+        ReflectionTestUtils.setField(written, "id", 11L);
+
+        var analysis = CommunicationAnalyzer.analyze(1L, List.of(dictated, written));
+
+        assertThat(analysis.answerCount()).isEqualTo(2);
+        assertThat(analysis.fillerWordCount()).isEqualTo(1);
+        assertThat(analysis.fillerWordsPer100Words()).isEqualByComparingTo("25.0");
+        assertThat(analysis.wordsPerMinute()).isEqualTo(8);
+        assertThat(analysis.answersWithConcreteExample()).isEqualTo(1);
+        var writtenStats = analysis.answers().get(1);
+        assertThat(writtenStats.written()).isTrue();
+        assertThat(writtenStats.fillerWordCount()).isZero();
+        assertThat(writtenStats.wordsPerMinute()).isNull();
+    }
+
+    @Test
+    void answersPersistedBeforeTheModalityColumnStillCountAsDictated() {
+        var olderAnswer = answer(10L, "Eh, limpié los datos.", 30);
+        ReflectionTestUtils.setField(olderAnswer, "written", null);
+
+        var analysis = CommunicationAnalyzer.analyze(1L, List.of(olderAnswer));
+
+        assertThat(analysis.answers().get(0).written()).isFalse();
+        assertThat(analysis.fillerWordCount()).isEqualTo(1);
+    }
+
+    @Test
     void pointsToTheLiteralSentenceOfAnExampleAndOfAResult() {
         var transcript = "Me gusta analizar datos. Por ejemplo, en mi último trabajo automaticé un reporte semanal. "
                 + "Con eso redujimos el tiempo de cierre en 40 %.";

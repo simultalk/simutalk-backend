@@ -8,8 +8,8 @@ import java.util.List;
  * gives counts and short literal evidence, never a score: it complements the assessment, it does not change it.
  *
  * @param wordsPerMinute             words per minute of response time (from the question until the answer is
- *                                   sent, so it includes thinking time); {@code null} without duration
- * @param fillerWordsPer100Words     filler words per 100 words, one decimal
+ *                                   sent, so it includes thinking time); {@code null} without dictated answers
+ * @param fillerWordsPer100Words     filler words per 100 words of dictated answers, one decimal
  * @param answersWithConcreteExample answers with a phrase that introduces a concrete example
  * @param answersWithResult          answers with a phrase that states an achievement or a result
  */
@@ -45,6 +45,7 @@ public record CommunicationAnalysis(
             String length,
             int fillerWordCount,
             String concreteExampleEvidence,
-            String resultEvidence) {
+            String resultEvidence,
+            boolean written) {
     }
 }
