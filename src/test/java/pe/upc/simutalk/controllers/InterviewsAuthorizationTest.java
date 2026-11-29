@@ -143,7 +143,7 @@ class InterviewsAuthorizationTest {
     }
 
     private static RecordAnswerResource answerBody() {
-        return new RecordAnswerResource(5L, "Devuelve todas las filas de la izquierda.", null, 60, false, null);
+        return new RecordAnswerResource(5L, "Devuelve todas las filas de la izquierda.", null, 60, false, null, false);
     }
 
     @Test

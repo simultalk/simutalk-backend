@@ -10,5 +10,7 @@ public record RecordAnswerResource(
         @Schema(example = "https://storage.example.com/audio/abc.webm", description = "Opcional") @Size(max = 500) String audioUrl,
         @Schema(example = "95") @NotNull @Positive Integer durationSeconds,
         @Schema(example = "false", description = "true si responde a una repregunta") boolean followUp,
-        @Schema(description = "Obligatorio si followUp es true: la respuesta que originó la repregunta") Long parentAnswerId) {
+        @Schema(description = "Obligatorio si followUp es true: la respuesta que originó la repregunta") Long parentAnswerId,
+        @Schema(example = "true", description = "Opcional. true si la respuesta se escribió en lugar de dictarse")
+        boolean written) {
 }

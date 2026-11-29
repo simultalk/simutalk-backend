@@ -111,7 +111,9 @@ class InterviewSessionCommandServiceImplTest {
         when(questions.findById(5L)).thenReturn(Optional.of(question));
 
         service.handle(new StartInterviewSessionCommand(900L));
-        service.handle(new RecordAnswerCommand(900L, 5L, "Devuelve todas las filas de la tabla izquierda.", null, 60, false, null));
+        var writtenAnswer = service.handle(new RecordAnswerCommand(900L, 5L,
+                "Devuelve todas las filas de la tabla izquierda.", null, 60, false, null, true));
+        assertThat(writtenAnswer.isWritten()).isTrue();
         var completed = service.handle(new CompleteInterviewSessionCommand(900L));
 
         assertThat(completed.getStatus()).isEqualTo(InterviewSessionStatus.COMPLETED);
@@ -137,7 +139,7 @@ class InterviewSessionCommandServiceImplTest {
         when(profiles.fetchCandidatePersonalData(7L)).thenReturn(
                 new CandidatePersonalData(7L, "Rosa", "Quispe", "45678912", "987654321", "Comas", null));
         service.handle(new StartInterviewSessionCommand(900L));
-        service.handle(new RecordAnswerCommand(900L, 5L, "Soy Rosa y usaría un DISTINCT.", null, 60, false, null));
+        service.handle(new RecordAnswerCommand(900L, 5L, "Soy Rosa y usaría un DISTINCT.", null, 60, false, null, false));
         ReflectionTestUtils.setField(session.getAnswers().get(0), "id", 300L);
         return session;
     }

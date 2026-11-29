@@ -44,6 +44,11 @@ public class Answer extends AuditableModel {
     @Column(name = "is_follow_up", nullable = false)
     private boolean followUp;
 
+    /** Older rows have no modality and are treated as dictated answers. */
+    @Getter(AccessLevel.NONE)
+    @Column(name = "is_written")
+    private Boolean written;
+
     /**
      * Follow-up question generated for this (regular) answer, if any (US-09). The candidate replies to it
      * with a follow-up answer whose {@code parentAnswerId} is this answer.
@@ -53,6 +58,11 @@ public class Answer extends AuditableModel {
 
     public Answer(Long questionId, String transcript, String audioUrl, int durationSeconds, Instant answeredAt,
                   boolean followUp, Long parentAnswerId) {
+        this(questionId, transcript, audioUrl, durationSeconds, answeredAt, followUp, parentAnswerId, false);
+    }
+
+    public Answer(Long questionId, String transcript, String audioUrl, int durationSeconds, Instant answeredAt,
+                  boolean followUp, Long parentAnswerId, boolean written) {
         if (questionId == null || questionId <= 0) {
             throw new IllegalArgumentException("Question id must be a positive number");
         }
@@ -81,6 +91,11 @@ public class Answer extends AuditableModel {
         this.answeredAt = answeredAt;
         this.followUp = followUp;
         this.parentAnswerId = parentAnswerId;
+        this.written = written;
+    }
+
+    public boolean isWritten() {
+        return Boolean.TRUE.equals(written);
     }
 
     /** Only a regular answer gets a follow-up question, and only once. */
